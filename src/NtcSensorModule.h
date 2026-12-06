@@ -67,6 +67,12 @@ class NtcSensorModule : public OpenKNX::Module
     /// 该路的 ADC 引脚，-1 = 未接
     int8_t channelPin(uint8_t channel) const;
 
+    /// 周期性上报周期（秒），0 = 不发送
+    uint16_t sendIntervalS() const { return _sendIntervalS; }
+
+    /// 立刻把当前温度发到总线（控制台调试用）
+    void sendTemperatures();
+
     /// 立刻采样一次（控制台调试用）
     void sample();
 
@@ -74,12 +80,14 @@ class NtcSensorModule : public OpenKNX::Module
     uint8_t _availableChannels = 0;
     uint8_t _channelCount = 0;
     float _alarmC = 85.0f;
+    uint16_t _sendIntervalS = 0;
 
     float _temperatureC[ChannelMax] = {0};
     bool _channelOk[ChannelMax] = {false};
     bool _firstSample[ChannelMax] = {true};
 
     uint32_t _sampleTimer = 0;
+    uint32_t _sendTimer = 0;
 
     void applyParameters(bool configured);
     void sampleChannel(uint8_t channel);

@@ -83,6 +83,38 @@ static const int8_t cNtcPins[NtcSensorModule::ChannelMax] = {
     #define OPENKNX_BPS_NTC_ALARM_C 85.0f
 #endif
 
+/// ETS“周期性上报”的取值表（参数里存的是索引）
+static const uint16_t cSendSeconds[] = {0, 10, 30, 60, 300, 900, 1800};
+static const uint8_t cSendSecondCount = sizeof(cSendSeconds) / sizeof(cSendSeconds[0]);
+
+/**
+ * @brief 每路的温度通信对象（knxprod.h 里由 ETS 分配对象号）
+ *
+ * 对象始终存在（ETS 不能动态生成对象），没启用的通道不会发送。
+ */
+static const uint16_t cNtcKo[NtcSensorModule::ChannelMax] = {
+#ifdef NTC_KoNtc1
+    NTC_KoNtc1,
+#else
+    0xFFFF,
+#endif
+#ifdef NTC_KoNtc2
+    NTC_KoNtc2,
+#else
+    0xFFFF,
+#endif
+#ifdef NTC_KoNtc3
+    NTC_KoNtc3,
+#else
+    0xFFFF,
+#endif
+#ifdef NTC_KoNtc4
+    NTC_KoNtc4,
+#else
+    0xFFFF,
+#endif
+};
+
 /* ============================================================================
  *  模块基本信息
  * ========================================================================== */
@@ -112,9 +144,11 @@ void NtcSensorModule::applyParameters(bool configured)
 
     if (!configured)
     {
-        // 没下载过 ETS 参数：把板上有的通道都开起来，阈值用板级默认值
+        // 没下载过 ETS 参数：把板上有的通道都开起来，阈值用板级默认值，
+        // 但没有 ETS 就不往总线上发（避免未编程的设备乱发数据）
         _channelCount = available;
         _alarmC = OPENKNX_BPS_NTC_ALARM_C;
+        _sendIntervalS = 0;
         return;
     }
 
@@ -128,6 +162,12 @@ void NtcSensorModule::applyParameters(bool configured)
         _alarmC = 40.0f;
     if (_alarmC > 120.0f)
         _alarmC = 120.0f;
+
+    uint8_t interval = (uint8_t)ParamNTC_SendInterval;
+    if (interval >= cSendSecondCount)
+        interval = 0;
+    _sendIntervalS = cSendSeconds[interval];
+    _sendTimer = 0; // 下一次 loop 立刻发一次
 }
 
 /* ============================================================================
@@ -162,11 +202,19 @@ void NtcSensorModule::loop(bool configured)
         return;
 
     const uint32_t now = delayTimerInit();
+
     if (_sampleTimer != 0 && !delayCheck(_sampleTimer, NTC_SAMPLE_INTERVAL_MS))
         return;
     _sampleTimer = now;
 
     sample();
+
+    // 周期性上报：上电后先发一次（_sendTimer == 0），之后按 ETS 周期
+    if (_sendIntervalS > 0 && (_sendTimer == 0 || delayCheck(_sendTimer, (uint32_t)_sendIntervalS * 1000u)))
+    {
+        _sendTimer = now;
+        sendTemperatures();
+    }
 }
 
 /* ============================================================================
@@ -234,6 +282,22 @@ void NtcSensorModule::sampleChannel(uint8_t channel)
 }
 
 /* ============================================================================
+ *  上报
+ * ========================================================================== */
+
+void NtcSensorModule::sendTemperatures()
+{
+    for (uint8_t i = 0; i < _channelCount && i < ChannelMax; i++)
+    {
+        // 无效读数（开路 / 短路）不发，保留总线上最后一次有效值
+        if (!_channelOk[i] || cNtcKo[i] == 0xFFFF)
+            continue;
+
+        knx.getGroupObject(cNtcKo[i]).value(_temperatureC[i], DPT_Value_Temp);
+    }
+}
+
+/* ============================================================================
  *  只读接口
  * ========================================================================== */
 
@@ -293,7 +357,8 @@ float NtcSensorModule::maxTemperature(bool *ok) const
 
 void NtcSensorModule::showInformations()
 {
-    logInfoP("NTC: %u/%u channel(s) enabled, alarm %.0f C", _channelCount, _availableChannels, (double)_alarmC);
+    logInfoP("NTC: %u/%u channel(s) enabled, alarm %.0f C, cyclic report %us", _channelCount, _availableChannels,
+             (double)_alarmC, (unsigned)_sendIntervalS);
 
     for (uint8_t i = 0; i < _channelCount; i++)
     {
@@ -311,6 +376,7 @@ void NtcSensorModule::showHelp()
     openknx.console.printHelpLine("ntc", "显示 NTC 温度检测模块的帮助");
     openknx.console.printHelpLine("ntc info", "显示每路的引脚、温度与告警状态");
     openknx.console.printHelpLine("ntc sample", "立刻重新采样一次（不用等 1 s 周期）");
+    openknx.console.printHelpLine("ntc send", "立刻把所有启用的通道上报到总线");
 }
 
 bool NtcSensorModule::processCommand(const std::string cmd, bool diagnoseKo)
@@ -336,6 +402,13 @@ bool NtcSensorModule::processCommand(const std::string cmd, bool diagnoseKo)
     {
         sample();
         showInformations();
+        return true;
+    }
+
+    if (arguments == "send")
+    {
+        sendTemperatures();
+        logInfoP("NTC: %u value(s) sent", (unsigned)_channelCount);
         return true;
     }
 

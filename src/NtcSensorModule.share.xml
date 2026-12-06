@@ -4,7 +4,7 @@
   <ManufacturerData>
     <Manufacturer RefId="M-00FA">
       <ApplicationPrograms>
-        <ApplicationProgram Id="%AID%" ApplicationNumber="200" ApplicationVersion="1" ProgramType="ApplicationProgram" MaskVersion="MV-07B0" Name="PM" LoadProcedureStyle="MergedProcedure" PeiType="0" DefaultLanguage="de" DynamicTableManagement="false" Linkable="false" MinEtsVersion="4.0">
+        <ApplicationProgram Id="%AID%" ApplicationNumber="200" ApplicationVersion="2" ProgramType="ApplicationProgram" MaskVersion="MV-07B0" Name="PM" LoadProcedureStyle="MergedProcedure" PeiType="0" DefaultLanguage="de" DynamicTableManagement="false" Linkable="false" MinEtsVersion="4.0">
           <Static>
             <ParameterTypes>
               <!-- NTC 路数：0 = 不检测。
@@ -26,34 +26,63 @@
               <ParameterType Id="%AID%_PT-NtcAlarm" Name="NtcAlarm">
                 <TypeNumber SizeInBit="8" Type="unsignedInt" minInclusive="40" maxInclusive="120" />
               </ParameterType>
+
+              <!-- 周期性上报周期：存的是"索引"，不是秒数
+                   （固件里 cSendSeconds[] 查表），改枚举顺序必须同步改固件里的表。 -->
+              <ParameterType Id="%AID%_PT-NtcSendInterval" Name="NtcSendInterval">
+                <TypeRestriction Base="Value" SizeInBit="3">
+                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-0" Text="不发送" Value="0" />
+                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-1" Text="10 秒" Value="1" />
+                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-2" Text="30 秒" Value="2" />
+                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-3" Text="1 分钟" Value="3" />
+                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-4" Text="5 分钟" Value="4" />
+                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-5" Text="15 分钟" Value="5" />
+                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-6" Text="30 分钟" Value="6" />
+                </TypeRestriction>
+              </ParameterType>
             </ParameterTypes>
             <Parameters>
-              <!-- 2 字节 (16 bit)：
+              <!-- 3 字节 (24 bit)：
                    字节 0  bit7..5   = NTC 路数 (3 bit, 0..4)
                           bit4..0   = 空闲
                    字节 1  bit7..0   = 过温告警阈值 (℃，40..120)
+                   字节 2  bit7..5   = 周期性上报周期索引 (3 bit, 0..6)
+                          bit4..0   = 空闲
                    位序: 同一字节内 BitOffset 0 = 最高位 (7)，与其它模块一致 -->
-              <Union SizeInBit="16">
+              <Union SizeInBit="24">
                 <Memory CodeSegment="%AID%_RS-04-00000" Offset="0" BitOffset="0" />
 
                 <Parameter Id="%AID%_UP-%TT%00001" Name="Channels" ParameterType="%AID%_PT-NtcChannels" Offset="0" BitOffset="0" Text="NTC 路数" Value="1" />
                 <Parameter Id="%AID%_UP-%TT%00002" Name="AlarmC" ParameterType="%AID%_PT-NtcAlarm" Offset="1" BitOffset="0" Text="过温告警阈值" Value="85" SuffixText="℃" />
+                <Parameter Id="%AID%_UP-%TT%00003" Name="SendInterval" ParameterType="%AID%_PT-NtcSendInterval" Offset="2" BitOffset="0" Text="周期性上报" Value="0" />
               </Union>
             </Parameters>
             <ParameterRefs>
               <ParameterRef Id="%AID%_UP-%TT%00001_R-%TT%0000101" RefId="%AID%_UP-%TT%00001" />
               <ParameterRef Id="%AID%_UP-%TT%00002_R-%TT%0000201" RefId="%AID%_UP-%TT%00002" />
+              <ParameterRef Id="%AID%_UP-%TT%00003_R-%TT%0000301" RefId="%AID%_UP-%TT%00003" />
             </ParameterRefs>
             <ComObjectTable>
+              <!-- 每路一个温度对象 (DPT 9.001)。路数在参数里选，没启用的路
+                   不会发送；对象本身始终存在（ETS 不能动态生成对象）。 -->
+              <ComObject Id="%AID%_O-%TT%00001" Name="Ntc1" Number="0" ObjectSize="2 Bytes" Text="NTC1 温度" FunctionText="状态" ReadFlag="Enabled" WriteFlag="Disabled" CommunicationFlag="Enabled" TransmitFlag="Enabled" UpdateFlag="Disabled" ReadOnInitFlag="Disabled" DatapointType="DPST-9-1" />
+              <ComObject Id="%AID%_O-%TT%00002" Name="Ntc2" Number="1" ObjectSize="2 Bytes" Text="NTC2 温度" FunctionText="状态" ReadFlag="Enabled" WriteFlag="Disabled" CommunicationFlag="Enabled" TransmitFlag="Enabled" UpdateFlag="Disabled" ReadOnInitFlag="Disabled" DatapointType="DPST-9-1" />
+              <ComObject Id="%AID%_O-%TT%00003" Name="Ntc3" Number="2" ObjectSize="2 Bytes" Text="NTC3 温度" FunctionText="状态" ReadFlag="Enabled" WriteFlag="Disabled" CommunicationFlag="Enabled" TransmitFlag="Enabled" UpdateFlag="Disabled" ReadOnInitFlag="Disabled" DatapointType="DPST-9-1" />
+              <ComObject Id="%AID%_O-%TT%00004" Name="Ntc4" Number="3" ObjectSize="2 Bytes" Text="NTC4 温度" FunctionText="状态" ReadFlag="Enabled" WriteFlag="Disabled" CommunicationFlag="Enabled" TransmitFlag="Enabled" UpdateFlag="Disabled" ReadOnInitFlag="Disabled" DatapointType="DPST-9-1" />
             </ComObjectTable>
             <ComObjectRefs>
+              <ComObjectRef Id="%AID%_O-%TT%00001_R-%TT%0000101" RefId="%AID%_O-%TT%00001" />
+              <ComObjectRef Id="%AID%_O-%TT%00002_R-%TT%0000201" RefId="%AID%_O-%TT%00002" />
+              <ComObjectRef Id="%AID%_O-%TT%00003_R-%TT%0000301" RefId="%AID%_O-%TT%00003" />
+              <ComObjectRef Id="%AID%_O-%TT%00004_R-%TT%0000401" RefId="%AID%_O-%TT%00004" />
             </ComObjectRefs>
             <Script>
             </Script>
           </Static>
           <Dynamic>
-            <!-- 通道数与阈值是全部参数；温度值由固件采样，通过模块接口给
-                 显示 / 蜂鸣器等模块使用（本模块不发 KNX 对象）。 -->
+            <!-- 通道数 / 阈值 / 上报周期是全部参数；温度值由固件采样后按周期
+                 通过 4 个温度对象上报（DPT 9.001），显示 / 蜂鸣器等模块直接读
+                 本模块的内存值，不经过总线。 -->
             <Channel Id="%AID%_CH-%PREFIX%" Number="%PREFIX%" Name="Main" Text="NTC 温度检测" Icon="thermometer" HelpContext="NTC-Allgemein">
               <ParameterBlock Id="%AID%_PB-nnn" Name="NtcSettings" Text="NTC 温度检测" Icon="thermometer" ShowInComObjectTree="true" HelpContext="NTC-Allgemein">
                 <ParameterSeparator Id="%AID%_PS-nnn" Text="NTC 温度检测 版本 %ModuleVersion%" UIHint="Headline" />
@@ -62,6 +91,13 @@
                 <ParameterSeparator Id="%AID%_PS-nnn" Text="传感器" UIHint="Headline" />
                 <ParameterRefRef RefId="%AID%_UP-%TT%00001_R-%TT%0000101" IndentLevel="1" HelpContext="NTC-Kanaele" />
                 <ParameterRefRef RefId="%AID%_UP-%TT%00002_R-%TT%0000201" IndentLevel="1" HelpContext="NTC-Alarm" />
+
+                <ParameterSeparator Id="%AID%_PS-nnn" Text="通信对象" UIHint="Headline" />
+                <ParameterRefRef RefId="%AID%_UP-%TT%00003_R-%TT%0000301" IndentLevel="1" HelpContext="NTC-Meldung" />
+                <ComObjectRefRef RefId="%AID%_O-%TT%00001_R-%TT%0000101" HelpContext="NTC-Meldung" /> <!-- KO: NTC1 温度 -->
+                <ComObjectRefRef RefId="%AID%_O-%TT%00002_R-%TT%0000201" HelpContext="NTC-Meldung" /> <!-- KO: NTC2 温度 -->
+                <ComObjectRefRef RefId="%AID%_O-%TT%00003_R-%TT%0000301" HelpContext="NTC-Meldung" /> <!-- KO: NTC3 温度 -->
+                <ComObjectRefRef RefId="%AID%_O-%TT%00004_R-%TT%0000401" HelpContext="NTC-Meldung" /> <!-- KO: NTC4 温度 -->
               </ParameterBlock>
             </Channel>
           </Dynamic>
