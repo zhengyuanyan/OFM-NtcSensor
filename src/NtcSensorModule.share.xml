@@ -4,7 +4,7 @@
   <ManufacturerData>
     <Manufacturer RefId="M-00FA">
       <ApplicationPrograms>
-        <ApplicationProgram Id="%AID%" ApplicationNumber="200" ApplicationVersion="2" ProgramType="ApplicationProgram" MaskVersion="MV-07B0" Name="PM" LoadProcedureStyle="MergedProcedure" PeiType="0" DefaultLanguage="de" DynamicTableManagement="false" Linkable="false" MinEtsVersion="4.0">
+        <ApplicationProgram Id="%AID%" ApplicationNumber="200" ApplicationVersion="3" ProgramType="ApplicationProgram" MaskVersion="MV-07B0" Name="PM" LoadProcedureStyle="MergedProcedure" PeiType="0" DefaultLanguage="de" DynamicTableManagement="false" Linkable="false" MinEtsVersion="4.0">
           <Static>
             <ParameterTypes>
               <!-- NTC 路数：0 = 不检测。
@@ -27,34 +27,24 @@
                 <TypeNumber SizeInBit="8" Type="unsignedInt" minInclusive="40" maxInclusive="120" />
               </ParameterType>
 
-              <!-- 周期性上报周期：存的是"索引"，不是秒数
-                   （固件里 cSendSeconds[] 查表），改枚举顺序必须同步改固件里的表。 -->
+              <!-- 周期性上报周期：直接输入秒数（0 = 不发送） -->
               <ParameterType Id="%AID%_PT-NtcSendInterval" Name="NtcSendInterval">
-                <TypeRestriction Base="Value" SizeInBit="3">
-                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-0" Text="不发送" Value="0" />
-                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-1" Text="10 秒" Value="1" />
-                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-2" Text="30 秒" Value="2" />
-                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-3" Text="1 分钟" Value="3" />
-                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-4" Text="5 分钟" Value="4" />
-                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-5" Text="15 分钟" Value="5" />
-                  <Enumeration Id="%AID%_PT-NtcSendInterval_EN-6" Text="30 分钟" Value="6" />
-                </TypeRestriction>
+                <TypeNumber SizeInBit="16" Type="unsignedInt" minInclusive="0" maxInclusive="65534" />
               </ParameterType>
             </ParameterTypes>
             <Parameters>
-              <!-- 3 字节 (24 bit)：
+              <!-- 4 字节 (32 bit)：
                    字节 0  bit7..5   = NTC 路数 (3 bit, 0..4)
                           bit4..0   = 空闲
                    字节 1  bit7..0   = 过温告警阈值 (℃，40..120)
-                   字节 2  bit7..5   = 周期性上报周期索引 (3 bit, 0..6)
-                          bit4..0   = 空闲
+                   字节 2..3         = 周期性上报周期（秒，0 = 不发送）
                    位序: 同一字节内 BitOffset 0 = 最高位 (7)，与其它模块一致 -->
-              <Union SizeInBit="24">
+              <Union SizeInBit="32">
                 <Memory CodeSegment="%AID%_RS-04-00000" Offset="0" BitOffset="0" />
 
                 <Parameter Id="%AID%_UP-%TT%00001" Name="Channels" ParameterType="%AID%_PT-NtcChannels" Offset="0" BitOffset="0" Text="NTC 路数" Value="1" />
                 <Parameter Id="%AID%_UP-%TT%00002" Name="AlarmC" ParameterType="%AID%_PT-NtcAlarm" Offset="1" BitOffset="0" Text="过温告警阈值" Value="85" SuffixText="℃" />
-                <Parameter Id="%AID%_UP-%TT%00003" Name="SendInterval" ParameterType="%AID%_PT-NtcSendInterval" Offset="2" BitOffset="0" Text="周期性上报" Value="0" />
+                <Parameter Id="%AID%_UP-%TT%00003" Name="SendInterval" ParameterType="%AID%_PT-NtcSendInterval" Offset="2" BitOffset="0" Text="周期性上报（0 = 不发送）" Value="0" SuffixText="s" />
               </Union>
             </Parameters>
             <ParameterRefs>
@@ -94,10 +84,29 @@
 
                 <ParameterSeparator Id="%AID%_PS-nnn" Text="通信对象" UIHint="Headline" />
                 <ParameterRefRef RefId="%AID%_UP-%TT%00003_R-%TT%0000301" IndentLevel="1" HelpContext="NTC-Meldung" />
-                <ComObjectRefRef RefId="%AID%_O-%TT%00001_R-%TT%0000101" HelpContext="NTC-Meldung" /> <!-- KO: NTC1 温度 -->
-                <ComObjectRefRef RefId="%AID%_O-%TT%00002_R-%TT%0000201" HelpContext="NTC-Meldung" /> <!-- KO: NTC2 温度 -->
-                <ComObjectRefRef RefId="%AID%_O-%TT%00003_R-%TT%0000301" HelpContext="NTC-Meldung" /> <!-- KO: NTC3 温度 -->
-                <ComObjectRefRef RefId="%AID%_O-%TT%00004_R-%TT%0000401" HelpContext="NTC-Meldung" /> <!-- KO: NTC4 温度 -->
+                <!-- 温度对象按"NTC 路数"显示：0 路时一个都不出现，选 2 路就只有
+                     NTC1/NTC2 两个对象。对象本身仍在对象表里（ETS 不能动态增删
+                     对象），只是不在这里列出。 -->
+                <choose ParamRefId="%AID%_UP-%TT%00001_R-%TT%0000101">
+                  <when test="1-4">
+                    <ComObjectRefRef RefId="%AID%_O-%TT%00001_R-%TT%0000101" HelpContext="NTC-Meldung" /> <!-- KO: NTC1 温度 -->
+                  </when>
+                </choose>
+                <choose ParamRefId="%AID%_UP-%TT%00001_R-%TT%0000101">
+                  <when test="2-4">
+                    <ComObjectRefRef RefId="%AID%_O-%TT%00002_R-%TT%0000201" HelpContext="NTC-Meldung" /> <!-- KO: NTC2 温度 -->
+                  </when>
+                </choose>
+                <choose ParamRefId="%AID%_UP-%TT%00001_R-%TT%0000101">
+                  <when test="3-4">
+                    <ComObjectRefRef RefId="%AID%_O-%TT%00003_R-%TT%0000301" HelpContext="NTC-Meldung" /> <!-- KO: NTC3 温度 -->
+                  </when>
+                </choose>
+                <choose ParamRefId="%AID%_UP-%TT%00001_R-%TT%0000101">
+                  <when test="4">
+                    <ComObjectRefRef RefId="%AID%_O-%TT%00004_R-%TT%0000401" HelpContext="NTC-Meldung" /> <!-- KO: NTC4 温度 -->
+                  </when>
+                </choose>
               </ParameterBlock>
             </Channel>
           </Dynamic>

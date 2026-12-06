@@ -83,10 +83,6 @@ static const int8_t cNtcPins[NtcSensorModule::ChannelMax] = {
     #define OPENKNX_BPS_NTC_ALARM_C 85.0f
 #endif
 
-/// ETS“周期性上报”的取值表（参数里存的是索引）
-static const uint16_t cSendSeconds[] = {0, 10, 30, 60, 300, 900, 1800};
-static const uint8_t cSendSecondCount = sizeof(cSendSeconds) / sizeof(cSendSeconds[0]);
-
 /**
  * @brief 每路的温度通信对象（knxprod.h 里由 ETS 分配对象号）
  *
@@ -163,10 +159,8 @@ void NtcSensorModule::applyParameters(bool configured)
     if (_alarmC > 120.0f)
         _alarmC = 120.0f;
 
-    uint8_t interval = (uint8_t)ParamNTC_SendInterval;
-    if (interval >= cSendSecondCount)
-        interval = 0;
-    _sendIntervalS = cSendSeconds[interval];
+    // 周期性上报现在是 ETS 里直接输入的秒数（0 = 不发送）
+    _sendIntervalS = (uint16_t)ParamNTC_SendInterval;
     _sendTimer = 0; // 下一次 loop 立刻发一次
 }
 
