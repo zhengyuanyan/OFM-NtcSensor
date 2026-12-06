@@ -1,0 +1,18 @@
+{
+    "name": "OFM-NtcSensor",
+    "version": "0.1.0",
+    "description": "NTC temperature sensor module for OpenKNX devices (1..4 channels, Beta equation, over-temperature alarm)",
+    "homepage": "https://openknx.de",
+    "authors": {
+        "name": "OpenKNX",
+        "email": "info@openknx.de",
+        "url": "https://openknx.de",
+        "maintainer": true
+    },
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/zhengyuanyan/OFM-NtcSensor.git"
+    },
+    "dependencies": {
+    }
+}

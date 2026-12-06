@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<?xml-model href="../../../../Organization/knxprod-support/knx_project_20/knx-editor.xsd" type="application/xml" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<KNX xmlns:op="http://github.com/OpenKNX/OpenKNXproducer" xmlns="http://knx.org/xml/project/20" CreatedBy="KNX MT" ToolVersion="5.1.255.16695">
+  <ManufacturerData>
+    <Manufacturer RefId="M-00FA">
+      <ApplicationPrograms>
+        <ApplicationProgram Id="%AID%" ApplicationNumber="200" ApplicationVersion="1" ProgramType="ApplicationProgram" MaskVersion="MV-07B0" Name="PM" LoadProcedureStyle="MergedProcedure" PeiType="0" DefaultLanguage="de" DynamicTableManagement="false" Linkable="false" MinEtsVersion="4.0">
+          <Static>
+            <ParameterTypes>
+              <!-- NTC 路数：0 = 不检测。
+                   实际可用的路数还会被板级引脚表限制（include/hardware.h 里
+                   OPENKNX_BPS_NTCn_PIN >= 0 的通道才计数），固件会自动裁剪。 -->
+              <ParameterType Id="%AID%_PT-NtcChannels" Name="NtcChannels">
+                <TypeRestriction Base="Value" SizeInBit="3">
+                  <Enumeration Id="%AID%_PT-NtcChannels_EN-0" Text="不使用" Value="0" />
+                  <Enumeration Id="%AID%_PT-NtcChannels_EN-1" Text="1 路" Value="1" />
+                  <Enumeration Id="%AID%_PT-NtcChannels_EN-2" Text="2 路" Value="2" />
+                  <Enumeration Id="%AID%_PT-NtcChannels_EN-3" Text="3 路" Value="3" />
+                  <Enumeration Id="%AID%_PT-NtcChannels_EN-4" Text="4 路" Value="4" />
+                </TypeRestriction>
+              </ParameterType>
+
+              <!-- 过温告警阈值（℃，各路共用）。
+                   与固件里的 OPENKNX_BPS_NTC_ALARM_C 是同一个含义，
+                   下载过 ETS 参数后以这里的值为准。 -->
+              <ParameterType Id="%AID%_PT-NtcAlarm" Name="NtcAlarm">
+                <TypeNumber SizeInBit="8" Type="unsignedInt" minInclusive="40" maxInclusive="120" />
+              </ParameterType>
+            </ParameterTypes>
+            <Parameters>
+              <!-- 2 字节 (16 bit)：
+                   字节 0  bit7..5   = NTC 路数 (3 bit, 0..4)
+                          bit4..0   = 空闲
+                   字节 1  bit7..0   = 过温告警阈值 (℃，40..120)
+                   位序: 同一字节内 BitOffset 0 = 最高位 (7)，与其它模块一致 -->
+              <Union SizeInBit="16">
+                <Memory CodeSegment="%AID%_RS-04-00000" Offset="0" BitOffset="0" />
+
+                <Parameter Id="%AID%_UP-%TT%00001" Name="Channels" ParameterType="%AID%_PT-NtcChannels" Offset="0" BitOffset="0" Text="NTC 路数" Value="1" />
+                <Parameter Id="%AID%_UP-%TT%00002" Name="AlarmC" ParameterType="%AID%_PT-NtcAlarm" Offset="1" BitOffset="0" Text="过温告警阈值" Value="85" SuffixText="℃" />
+              </Union>
+            </Parameters>
+            <ParameterRefs>
+              <ParameterRef Id="%AID%_UP-%TT%00001_R-%TT%0000101" RefId="%AID%_UP-%TT%00001" />
+              <ParameterRef Id="%AID%_UP-%TT%00002_R-%TT%0000201" RefId="%AID%_UP-%TT%00002" />
+            </ParameterRefs>
+            <ComObjectTable>
+            </ComObjectTable>
+            <ComObjectRefs>
+            </ComObjectRefs>
+            <Script>
+            </Script>
+          </Static>
+          <Dynamic>
+            <!-- 通道数与阈值是全部参数；温度值由固件采样，通过模块接口给
+                 显示 / 蜂鸣器等模块使用（本模块不发 KNX 对象）。 -->
+            <Channel Id="%AID%_CH-%PREFIX%" Number="%PREFIX%" Name="Main" Text="NTC 温度检测" Icon="thermometer" HelpContext="NTC-Allgemein">
+              <ParameterBlock Id="%AID%_PB-nnn" Name="NtcSettings" Text="NTC 温度检测" Icon="thermometer" ShowInComObjectTree="true" HelpContext="NTC-Allgemein">
+                <ParameterSeparator Id="%AID%_PS-nnn" Text="NTC 温度检测 版本 %ModuleVersion%" UIHint="Headline" />
+                <ParameterSeparator Id="%AID%_PS-nnn" Text="" UIHint="HorizontalRuler" />
+
+                <ParameterSeparator Id="%AID%_PS-nnn" Text="传感器" UIHint="Headline" />
+                <ParameterRefRef RefId="%AID%_UP-%TT%00001_R-%TT%0000101" IndentLevel="1" HelpContext="NTC-Kanaele" />
+                <ParameterRefRef RefId="%AID%_UP-%TT%00002_R-%TT%0000201" IndentLevel="1" HelpContext="NTC-Alarm" />
+              </ParameterBlock>
+            </Channel>
+          </Dynamic>
+        </ApplicationProgram>
+      </ApplicationPrograms>
+      <Baggages>
+        <Baggage TargetPath="" Name="Help_cn.zip" Id="%FILE-HELP-cn%">
+          <FileInfo TimeInfo="%DATETIME%" />
+        </Baggage>
+      </Baggages>
+    </Manufacturer>
+  </ManufacturerData>
+</KNX>
