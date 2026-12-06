@@ -86,19 +86,22 @@
                 <ParameterRefRef RefId="%AID%_UP-%TT%00003_R-%TT%0000301" IndentLevel="1" HelpContext="NTC-Meldung" />
                 <!-- 温度对象按"NTC 路数"显示：0 路时一个都不出现，选 2 路就只有
                      NTC1/NTC2 两个对象。对象本身仍在对象表里（ETS 不能动态增删
-                     对象），只是不在这里列出。 -->
+                     对象），只是不在这里列出。
+                     ETS 的 when/test 支持"值"、"!=值"、">值"和空格分隔的值列表，
+                     但**不支持 "1-4" 这种区间写法**（ETS 会抛 FormatException，
+                     所以这里用列表）。 -->
                 <choose ParamRefId="%AID%_UP-%TT%00001_R-%TT%0000101">
-                  <when test="1-4">
+                  <when test="1 2 3 4">
                     <ComObjectRefRef RefId="%AID%_O-%TT%00001_R-%TT%0000101" HelpContext="NTC-Meldung" /> <!-- KO: NTC1 温度 -->
                   </when>
                 </choose>
                 <choose ParamRefId="%AID%_UP-%TT%00001_R-%TT%0000101">
-                  <when test="2-4">
+                  <when test="2 3 4">
                     <ComObjectRefRef RefId="%AID%_O-%TT%00002_R-%TT%0000201" HelpContext="NTC-Meldung" /> <!-- KO: NTC2 温度 -->
                   </when>
                 </choose>
                 <choose ParamRefId="%AID%_UP-%TT%00001_R-%TT%0000101">
-                  <when test="3-4">
+                  <when test="3 4">
                     <ComObjectRefRef RefId="%AID%_O-%TT%00003_R-%TT%0000301" HelpContext="NTC-Meldung" /> <!-- KO: NTC3 温度 -->
                   </when>
                 </choose>
@@ -106,8 +109,7 @@
                   <when test="4">
                     <ComObjectRefRef RefId="%AID%_O-%TT%00004_R-%TT%0000401" HelpContext="NTC-Meldung" /> <!-- KO: NTC4 温度 -->
                   </when>
-                </choose>
-              </ParameterBlock>
+                </choose>              </ParameterBlock>
             </Channel>
           </Dynamic>
         </ApplicationProgram>
